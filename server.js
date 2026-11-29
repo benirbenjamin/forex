@@ -619,6 +619,11 @@ app.all('/api/subscription', (req, res) => {
     if (!res.headersSent) res.status(500).json({ error: e.message });
   });
 });
+app.all('/api/subscription/:action', (req, res) => {
+  Promise.resolve(subscriptionServerlessHandler(req, res)).catch((e) => {
+    if (!res.headersSent) res.status(500).json({ error: e.message });
+  });
+});
 
 // Mount the admin handler so query-style admin calls (/api/admin?action=...)
 // work on the Node server too.

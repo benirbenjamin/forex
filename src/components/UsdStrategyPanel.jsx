@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { useMarket } from '../contexts/MarketContext';
 
 const TIMEFRAMES = ['15m', '1h', '4h', '1d'];
 
@@ -77,10 +78,12 @@ function Placeholder({ name }) {
 }
 
 export default function UsdStrategyPanel() {
+  const { addNotification } = useMarket();
   const [data, setData] = useState(null);
   const [timeframe, setTimeframe] = useState('15m');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const lastNotifiedRef = useRef({});
 
   const load = useCallback(async (tf) => {
     try {
@@ -102,6 +105,28 @@ export default function UsdStrategyPanel() {
     const id = setInterval(() => load(timeframe), 15000);
     return () => clearInterval(id);
   }, [timeframe, load]);
+
+  // Notify only when the visible strategy emits a NEW actionable signal, so
+  // alerts always match what the cards show (no contradictory legacy alerts).
+  useEffect(() => {
+    if (!data) return;
+    ['XAUUSD', 'BTCUSD'].forEach((sym) => {
+      const s = data[sym];
+      if (!s) return;
+      if (s.action === 'BUY' || s.action === 'SELL') {
+        if (lastNotifiedRef.current[sym] !== s.action) {
+          lastNotifiedRef.current[sym] = s.action;
+          addNotification(
+            `⚡ ${s.action} ${sym}${data.usd ? ' — USD ' + data.usd.status : ''}`,
+            `Entry $${s.entry ?? '—'} · SL $${s.stopLoss ?? '—'} · TP $${s.takeProfit ?? '—'} · Confidence ${Math.round(s.confidence || 0)}%`,
+            'opportunity'
+          );
+        }
+      } else {
+        lastNotifiedRef.current[sym] = null;
+      }
+    });
+  }, [data, addNotification]);
 
   const usd = data && data.usd;
   const usdStatus = usd ? usd.status : 'LOADING';

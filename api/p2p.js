@@ -8,6 +8,8 @@ const {
   createSellOrder,
   uploadAndVerifyScreenshot,
   confirmUserSentPayment,
+  adminConfirmPaymentReceived,
+  adminConfirmCryptoSent,
   submitDisputeClaim,
   getAdminPresence
 } = require('../lib/p2p');
@@ -130,6 +132,47 @@ module.exports = async (req, res) => {
       }
       const threads = await getAllChatThreads();
       return res.status(200).json({ threads });
+    }
+
+    // 4b. My Orders (GET /api/p2p?action=orders)
+    if (action === 'orders' && req.method === 'GET') {
+      const user = getUserFromReq(req);
+      if (!user) return res.status(401).json({ error: 'Unauthorized: login required.' });
+      const db = require('../lib/db');
+      let orders = [];
+      if (db.isConnectedToPostgres()) {
+        const oRes = await db.query('SELECT * FROM p2p_orders WHERE user_id = $1 ORDER BY created_at DESC', [user.id]);
+        orders = oRes.rows;
+      } else {
+        orders = (db.memoryStore.p2p_orders || []).filter(o => o.user_id === user.id);
+      }
+      return res.status(200).json({ orders });
+    }
+
+    // 4c. Admin confirms payment received (POST /api/p2p?action=admin-confirm-payment)
+    if (action === 'admin-confirm-payment' && req.method === 'POST') {
+      const user = getUserFromReq(req);
+      if (!user || (user.role !== 'admin' && user.role !== 'superadmin')) {
+        return res.status(403).json({ error: 'Admin access required.' });
+      }
+      let body = req.body;
+      if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) {} }
+      const { orderId } = body || {};
+      const result = await adminConfirmPaymentReceived(orderId, user.id);
+      return res.status(200).json(result);
+    }
+
+    // 4d. Admin releases crypto (POST /api/p2p?action=admin-release-crypto)
+    if (action === 'admin-release-crypto' && req.method === 'POST') {
+      const user = getUserFromReq(req);
+      if (!user || (user.role !== 'admin' && user.role !== 'superadmin')) {
+        return res.status(403).json({ error: 'Admin access required.' });
+      }
+      let body = req.body;
+      if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) {} }
+      const { orderId, txHash, adminProofUrl } = body || {};
+      const result = await adminConfirmCryptoSent(orderId, user.id, txHash, adminProofUrl);
+      return res.status(200).json(result);
     }
 
     // 5. Chat Messages (GET /api/p2p/chat/:orderId or GET /api/p2p?action=chat&orderId=...)

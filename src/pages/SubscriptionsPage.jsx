@@ -43,7 +43,7 @@ export default function SubscriptionsPage() {
 
   // Fetch real plans from database
   useEffect(() => {
-    fetch('/api/subscription?action=plans')
+    fetch('/api/subscription/plans')
       .then((r) => r.json())
       .then((d) => {
         if (d && Array.isArray(d.plans) && d.plans.length > 0) {
@@ -87,7 +87,7 @@ export default function SubscriptionsPage() {
     setStatusNotice(null);
 
     try {
-      const res = await fetch('/api/subscription?action=checkout', {
+      const res = await fetch('/api/subscription/checkout', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -99,7 +99,13 @@ export default function SubscriptionsPage() {
           cryptoCoin
         })
       });
-      const data = await res.json();
+      const raw = await res.text();
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch (e) {
+        throw new Error('Payment service is unavailable right now (invalid response). Please try again or contact support.');
+      }
 
       if (!res.ok) {
         throw new Error(data.error || 'Failed to create crypto charge');
@@ -124,7 +130,7 @@ export default function SubscriptionsPage() {
     let cancelled = false;
     const poll = async () => {
       try {
-        const r = await fetch('/api/subscription?action=status', {
+        const r = await fetch('/api/subscription/status', {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (!r.ok) return;

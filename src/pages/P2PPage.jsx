@@ -150,7 +150,7 @@ export default function P2PPage() {
     reader.readAsDataURL(file);
   };
 
-  // Upload & Run OCR Verification
+  // Upload payment screenshot (no OCR — stored for manual escrow review)
   const handleVerifyScreenshot = async () => {
     if (!activeOrder?.id) {
       showToast('No active order selected for verification.', 'warning');
@@ -185,11 +185,11 @@ export default function P2PPage() {
       }
 
       setOcrResult(data);
-      if (data.verified) {
+      if (data.verified || data.uploaded) {
         celebrate();
-        showToast('Receipt verified by OCR engine! Awaiting escrow release.', 'success');
+        showToast('Screenshot uploaded! You can now confirm your payment.', 'success');
       } else {
-        showToast(data.message || 'Image rejected: authentic transaction text not detected.', 'error');
+        showToast(data.message || 'Upload failed. Please try again.', 'error');
       }
     } catch (err) {
       showToast(err.message, 'error');
@@ -218,6 +218,24 @@ export default function P2PPage() {
       showToast(err.message, 'error');
     }
   };
+
+  // Poll order status so the user sees "released" when the admin releases.
+  useEffect(() => {
+    if (!activeOrder?.id || activeOrder.status === 'crypto_released') return;
+    const id = setInterval(async () => {
+      try {
+        const r = await fetch('/api/p2p/orders', { headers: { Authorization: `Bearer ${token}` } });
+        if (!r.ok) return;
+        const d = await r.json();
+        const list = Array.isArray(d) ? d : (d.orders || []);
+        const found = list.find(o => o.id === activeOrder.id);
+        if (found && found.status !== activeOrder.status) {
+          setActiveOrder(prev => ({ ...prev, ...found }));
+        }
+      } catch (e) {}
+    }, 8000);
+    return () => clearInterval(id);
+  }, [activeOrder?.id, activeOrder?.status, token]);
 
   // Submit dispute
   const handleDispute = async (e) => {
@@ -488,7 +506,7 @@ export default function P2PPage() {
         </div>
       </div>
 
-      {/* Active Order Details & AI OCR Verification */}
+      {/* Active Order — Step-by-step */}
       {activeOrder && (
         <div style={{
           background: 'var(--panel)',
@@ -507,95 +525,104 @@ export default function P2PPage() {
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: 12, color: 'var(--mut)' }}>Status:</div>
               <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--gold-bright)', textTransform: 'uppercase' }}>
-                {activeOrder.status || 'pending_payment'}
+                {(activeOrder.status || 'pending_payment').replace(/_/g, ' ')}
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, marginBottom: 20 }}>
-            <div>
-              <label className="form-label">Upload Proof of Payment (Screenshot)</label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleFileChange}
-                style={{
-                  width: '100%',
-                  padding: 10,
-                  background: 'var(--panel-card)',
-                  border: '1px dashed var(--line-light)',
-                  borderRadius: 6,
-                  color: 'var(--mut)',
-                  fontSize: 12
-                }}
-              />
-            </div>
+          {/* Step-by-step progress */}
+          {(() => {
+            const st = activeOrder.status || 'pending_payment';
+            const proofUploaded = !!(ocrResult && (ocrResult.uploaded || ocrResult.verified)) || !!activeOrder.proof_screenshot_url;
+            const sent = ['payment_sent', 'payment_received', 'crypto_released'].includes(st);
+            const received = ['payment_received', 'crypto_released'].includes(st);
+            const released = st === 'crypto_released';
+            const steps = [
+              { n: 1, label: 'Order Requested', state: 'done' },
+              { n: 2, label: 'Upload Screenshot', state: (proofUploaded || sent) ? 'done' : 'active' },
+              { n: 3, label: 'Awaiting Release', state: released ? 'done' : (sent ? 'active' : 'todo') },
+              { n: 4, label: 'Crypto Released', state: released ? 'done' : 'todo' }
+            ];
+            return (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, marginBottom: 18 }}>
+                {steps.map((s) => (
+                  <div key={s.n} style={{
+                    padding: '8px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700,
+                    border: `1px solid ${s.state === 'done' ? 'var(--up)' : s.state === 'active' ? 'var(--gold)' : 'var(--line)'}`,
+                    background: s.state === 'done' ? 'rgba(0,208,132,0.08)' : s.state === 'active' ? 'rgba(212,175,55,0.1)' : 'var(--panel-card)',
+                    color: s.state === 'done' ? 'var(--up)' : s.state === 'active' ? 'var(--gold-bright)' : 'var(--mut)'
+                  }}>
+                    <div style={{ fontSize: 10, opacity: 0.8 }}>STEP {s.n}</div>
+                    {s.label}{s.state === 'done' ? ' ✓' : ''}
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
 
-            {receiptBase64 && (
-              <div>
-                <label className="form-label">Preview & AI OCR Verification</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <img
-                    src={receiptBase64}
-                    alt="Proof"
-                    style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--line)' }}
+          {activeOrder.status === 'crypto_released' ? (
+            <div style={{ background: 'rgba(0,208,132,0.1)', border: '1px solid var(--up)', borderRadius: 6, padding: 14, fontSize: 13, color: 'var(--up)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CheckCircle size={20} />
+              Crypto released! {activeOrder.tx_hash ? `Transaction: ${activeOrder.tx_hash}` : 'The escrow desk has sent your USDT.'}
+            </div>
+          ) : (activeOrder.status === 'payment_sent' || activeOrder.status === 'payment_received') ? (
+            <div style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid var(--amber)', borderRadius: 6, padding: 14, fontSize: 13, color: 'var(--amber)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>⏳</span> Payment submitted — awaiting escrow release. This page updates automatically when the desk releases your crypto.
+            </div>
+          ) : (
+            <>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, marginBottom: 16 }}>
+                <div>
+                  <label className="form-label">Upload Proof of Payment (Screenshot)</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleFileChange}
+                    style={{ width: '100%', padding: 10, background: 'var(--panel-card)', border: '1px dashed var(--line-light)', borderRadius: 6, color: 'var(--mut)', fontSize: 12 }}
                   />
-                  <button
-                    onClick={handleVerifyScreenshot}
-                    className="btn btn-primary"
-                    disabled={verifyingProof}
-                    style={{ flex: 1, padding: '10px' }}
-                  >
-                    <Upload size={15} />
-                    <span>{verifyingProof ? 'Auditing with AI OCR...' : 'Audit Receipt'}</span>
-                  </button>
                 </div>
+                {receiptBase64 && (
+                  <div>
+                    <label className="form-label">Preview</label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <img src={receiptBase64} alt="Proof" style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--line)' }} />
+                      <button onClick={handleVerifyScreenshot} className="btn btn-primary" disabled={verifyingProof} style={{ flex: 1, padding: '10px' }}>
+                        <Upload size={15} />
+                        <span>{verifyingProof ? 'Uploading...' : 'Upload Screenshot'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          {/* OCR Result Badge */}
-          {ocrResult && (
-            <div style={{
-              background: ocrResult.verified ? 'rgba(0,208,132,0.1)' : 'rgba(255,77,79,0.1)',
-              border: `1px solid ${ocrResult.verified ? 'var(--up)' : 'var(--dn)'}`,
-              borderRadius: 6,
-              padding: 12,
-              marginBottom: 16,
-              fontSize: 13,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10
-            }}>
-              {ocrResult.verified ? (
-                <CheckCircle size={20} style={{ color: 'var(--up)' }} />
-              ) : (
-                <AlertCircle size={20} style={{ color: 'var(--dn)' }} />
+              {ocrResult && (
+                <div style={{ background: 'rgba(0,208,132,0.1)', border: '1px solid var(--up)', borderRadius: 6, padding: 12, marginBottom: 16, fontSize: 13, color: 'var(--up)', display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <CheckCircle size={20} />
+                  <div>{ocrResult.message || 'Screenshot uploaded. You can now confirm payment.'}</div>
+                </div>
               )}
-              <div style={{ color: ocrResult.verified ? 'var(--up)' : '#ff8595' }}>
-                <strong>{ocrResult.verified ? 'AI Verification Passed:' : 'Verification Failed:'}</strong>{' '}
-                {ocrResult.message || (ocrResult.verified ? 'Payment confirmed by OCR engine.' : 'No authentic transaction signature found.')}
-              </div>
-            </div>
-          )}
 
-          <div style={{ display: 'flex', gap: 12 }}>
-            <button
-              onClick={handleConfirmSent}
-              className="btn btn-buy"
-              style={{ flex: 1, padding: '12px' }}
-            >
-              I Have Completed Payment
-            </button>
-            <button
-              onClick={() => openChatForOrder(activeOrder.id)}
-              className="btn btn-outline"
-              style={{ padding: '12px 18px' }}
-            >
-              <MessageSquare size={16} />
-              <span>Chat with Desk</span>
-            </button>
-          </div>
+              <div style={{ display: 'flex', gap: 12 }}>
+                <button
+                  onClick={handleConfirmSent}
+                  className="btn btn-buy"
+                  disabled={!(ocrResult || activeOrder.proof_screenshot_url)}
+                  style={{ flex: 1, padding: '12px', opacity: (ocrResult || activeOrder.proof_screenshot_url) ? 1 : 0.55 }}
+                >
+                  I Have Completed Payment
+                </button>
+                <button onClick={() => openChatForOrder(activeOrder.id)} className="btn btn-outline" style={{ padding: '12px 18px' }}>
+                  <MessageSquare size={16} />
+                  <span>Chat with Desk</span>
+                </button>
+              </div>
+              {!(ocrResult || activeOrder.proof_screenshot_url) && (
+                <div style={{ fontSize: 11, color: 'var(--mut)', marginTop: 8 }}>
+                  Upload your payment screenshot above to enable “I Have Completed Payment”.
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
 

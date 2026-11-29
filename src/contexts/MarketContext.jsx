@@ -222,32 +222,9 @@ export function MarketProvider({ children }) {
           basePriceRef.current = Number(data.price);
         }
 
-        // Only alert on a genuine, high-conviction BUY/SELL trigger, once per
-        // symbol+direction with an 8-minute cooldown so the trader is not spammed.
-        if (data.action && data.action !== lastSignalActionRef.current) {
-          const isActionable = data.action === 'BUY' || data.action === 'SELL';
-          const conf = Number(data.confidence || 0);
-          const comp = Number(data.composite);
-          const strongEnough =
-            isActionable &&
-            conf >= 65 &&
-            (Number.isNaN(comp) || Math.abs(comp) >= 0.06);
-
-          const key = `${data.symbol || activeSymbol}|${data.action}`;
-          const now = Date.now();
-          const minutesSince = (now - (lastNotifiedRef.current.at || 0)) / 60000;
-
-          if (strongEnough && lastNotifiedRef.current.key !== key && minutesSince >= 8) {
-            lastNotifiedRef.current = { key, at: now };
-            playSound('opportunity');
-            addNotification(
-              `⚡ ${data.action} Signal Triggered: ${data.symbol || activeSymbol}`,
-              `${data.action === 'BUY' ? 'Long' : 'Short'} · Confidence ${conf || '—'}% · Entry $${data.entryZoneMin ?? '—'}–$${data.entryZoneMax ?? '—'} · TP1 $${data.takeProfit1 ?? '—'} · SL $${data.stopLoss ?? '—'}`,
-              'opportunity'
-            );
-          }
-          lastSignalActionRef.current = data.action;
-        }
+        // Notifications are now driven by the USD Strength Correlation strategy
+        // (UsdStrategyPanel) so alerts always match the visible signal. This
+        // legacy feed only powers the live price ticker.
       }
     } catch (e) {
       console.warn('Signal fetch error:', e);

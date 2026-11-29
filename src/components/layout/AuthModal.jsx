@@ -21,6 +21,7 @@ export default function AuthModal() {
   // Form states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [referralCode, setReferralCode] = useState('');
@@ -55,6 +56,7 @@ export default function AuthModal() {
         email,
         phone,
         password,
+        confirmPassword,
         referralCode: referralCode || undefined
       });
       // reset OTP field to ensure empty input
@@ -273,7 +275,7 @@ export default function AuthModal() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Phone Number (Optional)</label>
+              <label className="form-label">Phone Number</label>
               <div style={{ position: 'relative' }}>
                 <input
                   type="tel"
@@ -282,6 +284,7 @@ export default function AuthModal() {
                   placeholder="+250 788 123 456"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
+                  required
                 />
                 <Phone size={16} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--mut)' }} />
               </div>
@@ -297,6 +300,23 @@ export default function AuthModal() {
                   placeholder="At least 6 characters"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={6}
+                />
+                <Lock size={16} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--mut)' }} />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Confirm Password</label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type="password"
+                  className="form-control"
+                  style={{ paddingLeft: 36 }}
+                  placeholder="Re-enter your password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
                   required
                   minLength={6}
                 />
