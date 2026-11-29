@@ -281,7 +281,7 @@ export default function P2PPage() {
               </h2>
             </div>
             <p style={{ fontSize: 12, color: 'var(--mut)', marginTop: 4 }}>
-              Direct peer-to-peer exchange with institutional escrow, zero hidden fees, and AI OCR receipt audit.
+              Direct peer-to-peer exchange with institutional escrow, zero hidden fees, and manual receipt review.
             </p>
           </div>
 

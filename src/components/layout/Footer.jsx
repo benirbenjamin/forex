@@ -46,7 +46,7 @@ export default function Footer() {
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, lineHeight: 1.8 }}>
               <li>• SwiftEdge Dynamic Order Flow Engine</li>
               <li>• 450ms Micro-Tick Realtime Feeds</li>
-              <li>• Peer-to-Peer Escrow with OCR Audit</li>
+              <li>• Peer-to-Peer Escrow with Manual Review</li>
               <li>• Automated 15-Minute TTL Signal Expiry</li>
             </ul>
           </div>

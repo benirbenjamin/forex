@@ -18,6 +18,7 @@ function getUserFromReq(req) {
 }
 
 function buildBaseUrl(req) {
+  if (process.env.PUBLIC_BASE_URL) return process.env.PUBLIC_BASE_URL.replace(/\/+$/, '');
   const host = (req.headers['x-forwarded-host'] || req.headers['host'] || 'localhost:3000').split(',')[0].trim();
   const proto = (req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
   return `${proto}://${host}`;
@@ -195,6 +196,7 @@ module.exports = async (req, res) => {
 
     return res.status(404).json({ error: 'Unknown subscription action.' });
   } catch (err) {
+    console.error('[subscription] error:', err.message);
     return res.status(err.statusCode || 500).json({ error: err.message });
   }
 };

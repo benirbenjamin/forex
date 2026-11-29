@@ -7,6 +7,7 @@ const {
   createBuyOrder,
   createSellOrder,
   uploadAndVerifyScreenshot,
+  saveScreenshotSmart,
   confirmUserSentPayment,
   adminConfirmPaymentReceived,
   adminConfirmCryptoSent,
@@ -78,24 +79,17 @@ module.exports = async (req, res) => {
       if (!orderId) return res.status(400).json({ error: 'Order ID is required.' });
       if (!imageBase64) return res.status(400).json({ error: 'Screenshot image data is required.' });
 
-      const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
-      const buffer = Buffer.from(cleanBase64, 'base64');
-      const tempPath = path.join(os.tmpdir(), `receipt_${orderId}_${Date.now()}.png`);
-      fs.writeFileSync(tempPath, buffer);
-
-      try {
-        const result = await uploadAndVerifyScreenshot(
-          orderId,
-          user.id,
-          tempPath,
-          filename || 'receipt.png',
-          mimeType || 'image/png',
-          buffer.length
-        );
-        return res.status(200).json(result);
-      } finally {
-        try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch(e){}
-      }
+      const dataUrl = imageBase64.startsWith('data:') ? imageBase64 : `data:${mimeType || 'image/jpeg'};base64,${imageBase64}`;
+      const clean = dataUrl.replace(/^data:[^;]+;base64,/, '');
+      const buffer = Buffer.from(clean, 'base64');
+      const result = await saveScreenshotSmart(orderId, user.id, {
+        buffer,
+        dataUrl,
+        originalFilename: filename || 'screenshot',
+        mimeType: mimeType || 'image/jpeg',
+        fileSize: buffer.length
+      });
+      return res.status(200).json(result);
     }
 
     // 5. Confirm Sent (POST /api/p2p/confirm-sent)
