@@ -54,6 +54,7 @@ export default function AdminDashboard() {
 
   // Proof Modal
   const [viewProofUrl, setViewProofUrl] = useState(null);
+  const [p2pAction, setP2pAction] = useState(null);
 
   // User Edit Modal State
   const [editUserModalOpen, setEditUserModalOpen] = useState(false);
@@ -394,7 +395,6 @@ export default function AdminDashboard() {
   };
 
   const handleReleaseCrypto = async (orderId) => {
-    if (!window.confirm(`Release USDT escrow for Order #${orderId}?`)) return;
     try {
       const res = await fetch('/api/p2p?action=admin-release-crypto', {
         method: 'POST',
@@ -744,14 +744,14 @@ export default function AdminDashboard() {
                               ) : (
                                 <>
                                   <button
-                                    onClick={() => handleConfirmPayment(o.id)}
+                                    onClick={() => setP2pAction({ type: 'confirm', order: o })}
                                     className="btn btn-buy"
                                     disabled={o.status === 'payment_received'}
                                     style={{ padding: '4px 8px', fontSize: 11, opacity: o.status === 'payment_received' ? 0.55 : 1 }}
                                   >
                                     {o.status === 'payment_received' ? 'Paid ✓' : 'Confirm Paid'}
                                   </button>
-                                  <button onClick={() => handleReleaseCrypto(o.id)} className="btn btn-primary" style={{ padding: '4px 8px', fontSize: 11 }}>Release USDT</button>
+                                  <button onClick={() => setP2pAction({ type: 'release', order: o })} className="btn btn-primary" style={{ padding: '4px 8px', fontSize: 11 }}>Release USDT</button>
                                 </>
                               )}
                             </div>
@@ -1310,6 +1310,57 @@ export default function AdminDashboard() {
                 <button type="button" onClick={() => setPlanModalOpen(false)} className="btn btn-outline">Cancel</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* P2P CONFIRM / RELEASE MODAL */}
+      {p2pAction && (
+        <div className="modal-overlay" onClick={() => setP2pAction(null)}>
+          <div className="modal-card" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontSize: 17, fontWeight: 800, color: '#fff', marginBottom: 4 }}>
+              {p2pAction.type === 'release' ? 'Release USDT Escrow' : 'Confirm Payment Received'}
+            </h3>
+            <p style={{ fontSize: 12, color: 'var(--mut)', marginBottom: 16 }}>
+              {p2pAction.type === 'release'
+                ? 'Confirm the crypto has been released to the trader. No transaction hash is required.'
+                : 'Confirm you have received the trader\u2019s payment for this order.'}
+            </p>
+
+            <div style={{ background: 'var(--panel-card)', border: '1px solid var(--line)', borderRadius: 8, padding: 14, marginBottom: 18, fontSize: 13 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                <span style={{ color: 'var(--mut)' }}>Order</span>
+                <strong style={{ fontFamily: 'JetBrains Mono, monospace', color: '#fff' }}>{p2pAction.order.id}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                <span style={{ color: 'var(--mut)' }}>Type / Amount</span>
+                <strong style={{ color: '#fff' }}>{(p2pAction.order.type || '').toUpperCase()} {p2pAction.order.cryptoAmount} USDT</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                <span style={{ color: 'var(--mut)' }}>Fiat Total</span>
+                <strong style={{ color: 'var(--gold-bright)' }}>{p2pAction.order.fiatAmount} {p2pAction.order.fiatCurrency || 'RWF'}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--mut)' }}>Trader</span>
+                <strong style={{ color: '#fff' }}>{p2pAction.order.user_name || p2pAction.order.user_email || '\u2014'}</strong>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                onClick={async () => {
+                  const act = p2pAction;
+                  setP2pAction(null);
+                  if (act.type === 'release') await handleReleaseCrypto(act.order.id);
+                  else await handleConfirmPayment(act.order.id);
+                }}
+                className={p2pAction.type === 'release' ? 'btn btn-primary' : 'btn btn-buy'}
+                style={{ flex: 1, padding: '12px' }}
+              >
+                {p2pAction.type === 'release' ? 'Yes, Release USDT' : 'Yes, Confirm Paid'}
+              </button>
+              <button onClick={() => setP2pAction(null)} className="btn btn-outline" style={{ padding: '12px 18px' }}>Cancel</button>
+            </div>
           </div>
         </div>
       )}
