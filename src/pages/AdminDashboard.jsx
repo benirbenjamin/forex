@@ -725,7 +725,11 @@ export default function AdminDashboard() {
                           <td style={{ fontWeight: 800, color: 'var(--gold-bright)' }}>{o.cryptoAmount} USDT</td>
                           <td style={{ fontWeight: 700 }}>{o.fiatAmount} {o.fiatCurrency || 'RWF'}</td>
                           <td style={{ fontSize: 12, maxWidth: 180, wordBreak: 'break-all' }}>{o.userWalletAddress || o.userPaymentDetails || '—'}</td>
-                          <td><span className="badge-gold">{o.status}</span></td>
+                          <td>
+                            <span className="badge-gold">
+                              {({ pending_payment: 'Pending Payment', pending_crypto: 'Pending Crypto', payment_sent: 'Payment Sent', payment_received: 'Paid', crypto_released: 'Released', disputed: 'Disputed' }[o.status] || o.status)}
+                            </span>
+                          </td>
                           <td>
                             {o.screenshotProofUrl ? (
                               <button onClick={() => setViewProofUrl(o.screenshotProofUrl)} className="btn btn-outline" style={{ padding: '4px 8px', fontSize: 11 }}>
@@ -734,9 +738,22 @@ export default function AdminDashboard() {
                             ) : <span style={{ color: 'var(--mut)', fontSize: 11 }}>No Proof</span>}
                           </td>
                           <td>
-                            <div style={{ display: 'flex', gap: 6 }}>
-                              <button onClick={() => handleConfirmPayment(o.id)} className="btn btn-buy" style={{ padding: '4px 8px', fontSize: 11 }}>Confirm Paid</button>
-                              <button onClick={() => handleReleaseCrypto(o.id)} className="btn btn-primary" style={{ padding: '4px 8px', fontSize: 11 }}>Release USDT</button>
+                            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                              {o.status === 'crypto_released' ? (
+                                <span className="badge-up" style={{ padding: '4px 8px', fontSize: 11 }}>Released ✓</span>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={() => handleConfirmPayment(o.id)}
+                                    className="btn btn-buy"
+                                    disabled={o.status === 'payment_received'}
+                                    style={{ padding: '4px 8px', fontSize: 11, opacity: o.status === 'payment_received' ? 0.55 : 1 }}
+                                  >
+                                    {o.status === 'payment_received' ? 'Paid ✓' : 'Confirm Paid'}
+                                  </button>
+                                  <button onClick={() => handleReleaseCrypto(o.id)} className="btn btn-primary" style={{ padding: '4px 8px', fontSize: 11 }}>Release USDT</button>
+                                </>
+                              )}
                             </div>
                           </td>
                         </tr>

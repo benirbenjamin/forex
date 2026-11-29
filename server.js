@@ -46,7 +46,8 @@ const {
   adminConfirmPaymentReceived,
   adminConfirmCryptoSent,
   submitDisputeClaim,
-  createSellOrder
+  createSellOrder,
+  mapP2POrder
 } = require('./lib/p2p');
 const { sendMessage, getOrderMessages, getAllChatThreads } = require('./lib/chat');
 const {
@@ -432,9 +433,9 @@ app.get('/api/p2p/orders', authenticateToken, async (req, res) => {
     let orders = [];
     if (db.isConnectedToPostgres()) {
       const oRes = await db.query('SELECT * FROM p2p_orders WHERE user_id = $1 ORDER BY created_at DESC', [req.user.id]);
-      orders = oRes.rows;
+      orders = oRes.rows.map(mapP2POrder);
     } else {
-      orders = db.memoryStore.p2p_orders.filter(o => o.user_id === req.user.id);
+      orders = db.memoryStore.p2p_orders.filter(o => o.user_id === req.user.id).map(mapP2POrder);
     }
     res.json({ orders });
   } catch (err) {
